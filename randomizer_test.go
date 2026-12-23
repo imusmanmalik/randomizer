@@ -19,6 +19,7 @@
 package randomizer
 
 import (
+	"math"
 	"testing"
 )
 
@@ -58,5 +59,52 @@ func TestGenerateRandomString(t *testing.T) {
 	// Check that the length of the generated string is correct
 	if len(randomString) != 32 {
 		t.Errorf("Generated string has incorrect length: expected 32, got %v", len(randomString))
+	}
+}
+
+func TestRandomIntCoversWideRanges(t *testing.T) {
+	ranges := []struct{ min, max int64 }{
+		{0, math.MaxInt64},
+		{math.MinInt64, math.MaxInt64},
+		{math.MinInt64, math.MinInt64},
+		{-5, -5},
+	}
+	for _, r := range ranges {
+		n, err := RandomInt(r.min, r.max)
+		if err != nil {
+			t.Errorf("RandomInt(%d, %d): %v", r.min, r.max, err)
+		}
+		if n < r.min || n > r.max {
+			t.Errorf("RandomInt(%d, %d) = %d, out of range", r.min, r.max, n)
+		}
+	}
+}
+
+func TestRandomIntReachesBothBounds(t *testing.T) {
+	seen := map[int64]bool{}
+	for i := 0; i < 1000; i++ {
+		n, err := RandomInt(-1, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen[n] = true
+	}
+	if len(seen) != 3 {
+		t.Errorf("RandomInt(-1, 1) returned %v, want -1, 0 and 1", seen)
+	}
+}
+
+func TestRandomIntRejectsMinAboveMax(t *testing.T) {
+	if _, err := RandomInt(10, 1); err == nil {
+		t.Error("RandomInt(10, 1) returned no error")
+	}
+}
+
+func TestNegativeLengthIsAnError(t *testing.T) {
+	if _, err := RandomBytes(-1); err == nil {
+		t.Error("RandomBytes(-1) returned no error")
+	}
+	if _, err := RandomString(-1); err == nil {
+		t.Error("RandomString(-1) returned no error")
 	}
 }
