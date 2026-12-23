@@ -20,47 +20,55 @@ package randomizer
 
 import (
 	"crypto/rand"
+	"fmt"
 	"math/big"
 )
 
-// RandomInt generates a cryptographically secure random integer between min and max (inclusive)
+// RandomInt returns a cryptographically secure random integer between min and max, inclusive.
+// It returns an error if min is greater than max.
 func RandomInt(min, max int64) (int64, error) {
-	// Create a new big.Int to hold the range of possible values
-	rangeSize := big.NewInt(max - min + 1)
+	if min > max {
+		return 0, fmt.Errorf("randomizer: min %d is greater than max %d", min, max)
+	}
 
-	// Generate a cryptographically secure random value within the range
-	randomValue, err := rand.Int(rand.Reader, rangeSize)
+	// max - min + 1 can overflow int64, so the range is computed as a big.Int.
+	low := big.NewInt(min)
+	rangeSize := new(big.Int).Sub(big.NewInt(max), low)
+	rangeSize.Add(rangeSize, big.NewInt(1))
+
+	offset, err := rand.Int(rand.Reader, rangeSize)
 	if err != nil {
 		return 0, err
 	}
 
-	// Convert the random value to an int64 and add the minimum value to shift the range
-	return randomValue.Int64() + min, nil
+	return offset.Add(offset, low).Int64(), nil
 }
 
-// RandomBytes generates a slice of cryptographically secure random bytes with a given length
+// RandomBytes returns length cryptographically secure random bytes.
+// It returns an error if length is negative.
 func RandomBytes(length int) ([]byte, error) {
-	// Create a slice to hold the random bytes
-	randomBytes := make([]byte, length)
+	if length < 0 {
+		return nil, fmt.Errorf("randomizer: negative length %d", length)
+	}
 
-	// Generate the random bytes using the crypto/rand package
-	_, err := rand.Read(randomBytes)
-	if err != nil {
+	randomBytes := make([]byte, length)
+	if _, err := rand.Read(randomBytes); err != nil {
 		return nil, err
 	}
 
 	return randomBytes, nil
 }
 
-// RandomString generates a cryptographically secure random string with a given length
+// RandomString returns length random bytes as a string. The bytes are not
+// printable text and are almost never valid UTF-8.
+//
+// Deprecated: Use [crypto/rand.Text] for a random text string, or [KeyFormat]
+// for an API key.
 func RandomString(length int) (string, error) {
-	// Generate a slice of random bytes with the given length
 	randomBytes, err := RandomBytes(length)
 	if err != nil {
 		return "", err
 	}
 
-	randomString := string(randomBytes)
-
-	return randomString, nil
+	return string(randomBytes), nil
 }
